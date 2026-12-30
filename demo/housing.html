@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Housing · Linz Compass (tracker test page)</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:#18231d;background:#f3f6f4}
+  header{background:#283a30;color:#fff;padding:14px 24px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+  header b{font-size:18px} header a{color:#cfe3d8;text-decoration:none} header a[aria-current]{color:#fff;font-weight:600}
+  .note{background:#fff3d6;border-bottom:1px solid #f2d48a;color:#6b4700;font-size:13px;padding:6px 24px}
+  main{max-width:880px;margin:0 auto;padding:32px 24px 64px}
+  h1{font-size:34px;line-height:1.2;margin:8px 0 12px} .lead{font-size:18px;color:#4a5750}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:28px 0}
+  .card{background:#fff;border:1px solid rgba(24,35,29,.1);border-radius:12px;padding:18px}
+  .card h2{font-size:17px;margin:0 0 6px} .card p{margin:0 0 12px;color:#4a5750;font-size:15px}
+  .btn{display:inline-block;background:#077f42;color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;font-size:15px;cursor:pointer;text-decoration:none}
+  .btn.alt{background:#e5f1ea;color:#0a5a31}
+  footer{border-top:1px solid #dfe6e2;color:#5d6a63;font-size:13px;padding:20px 24px;text-align:center}
+</style>
+</head>
+<body>
+<header><b>🧭 Linz Compass</b>
+  <a href="./" >Home</a>
+  <a href="housing.html" aria-current="page">Housing</a>
+  <a href="../" data-track="Open analytics dashboard">Analytics ↗</a>
+</header>
+<div class="note">Test page for the click tracker — not the real Linz Compass site. Clicks and visits here are recorded anonymously (no cookies).</div>
+<main>
+  <h1>Finding housing in Linz</h1>
+  <p class="lead">Student dorms, shared flats (WGs) and what to check before you sign.</p>
+  <div class="cards">
+    <div class="card"><h2>Student dorms</h2><p>Apply early — most dorms fill up months before the semester.</p>
+      <button class="btn" data-track="Download housing checklist">Get the checklist</button></div>
+    <div class="card"><h2>Shared flats</h2><p>WG rooms are the most common option for students.</p>
+      <a class="btn alt" href="https://www.wg-gesucht.de" target="_blank" rel="noopener">Search WG rooms</a></div>
+    <div class="card"><h2>Avoid scams</h2><p>Never pay a deposit before seeing the room or signing a contract.</p>
+      <button class="btn alt" data-track="Read scam warning">Read more</button></div>
+  </div>
+</main>
+<footer>Linz Compass test page · <a href="https://www.jku.at">jku.at</a></footer>
+<script src="../config.js"></script>
+<script>
+  // Loads the tracker with the values from config.js (on a real site, use the one-line <script> tag from the README).
+  (function () {
+    var c = window.LC_CONFIG || {};
+    if (!c.supabaseUrl || !c.supabaseKey) return;
+    var s = document.createElement('script');
+    s.src = '../tracker/lc-track.js';
+    s.setAttribute('data-supabase-url', c.supabaseUrl);
+    s.setAttribute('data-supabase-key', c.supabaseKey);
+    if (c.allowLocalhost) s.setAttribute('data-allow-localhost', ''); // for local testing only
+    document.body.appendChild(s);
+  })();
+</script>
+</body>
+</html>
