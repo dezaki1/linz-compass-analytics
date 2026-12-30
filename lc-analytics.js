@@ -275,6 +275,11 @@
   .tip .r b{font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
   .tip .r span{color:var(--ink2)}
   .tip .k{width:12px;border-top:2px solid}
+  .livestrip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;background:var(--card);border:1px solid var(--border);border-left:3px solid #53c556;border-radius:10px;padding:9px 14px;margin:-4px 0 14px;font-size:13px;box-shadow:var(--shadow)}
+  .livestrip[hidden]{display:none}
+  .livestrip b{font-weight:650;margin-right:4px}
+  .livestrip .lp{background:var(--track);border-radius:999px;padding:2px 10px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .livestrip .lp em{font-style:normal;font-weight:650;color:var(--line)}
   .foot{margin-top:18px;font-size:12px;color:var(--ink2)}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   `;
@@ -314,6 +319,16 @@
       return d;
     };
   }
+  function liveSource({ url, key, readKey }) {
+    const base = url.replace(/\/+$/, '');
+    return async () => {
+      const res = await fetch(`${base}/rest/v1/rpc/lc_live_now`, {
+        method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_key: readKey }),
+      });
+      if (!res.ok) throw new Error('live ' + res.status);
+      return res.json();
+    };
+  }
   const STORE = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
                   set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
 
@@ -348,7 +363,7 @@
       this.load();
       this._ro = new ResizeObserver(() => { if (this.data) { this.drawTrend(); } });
       this._ro.observe(this);
-      if (this.isSample) this._live = setInterval(() => this.tickLive(), 15000);
+      this.startLive();
     }
     disconnectedCallback() { this._ro?.disconnect(); clearInterval(this._live); clearInterval(this._refresh); }
 
@@ -362,7 +377,7 @@
         this._source = supabaseSource({ ...this.cfg, readKey: v });
         clearInterval(this._refresh);
         this._refresh = setInterval(() => { if (!document.hidden && !this.$main.classList.contains('loading')) this.load(true); }, 60000);
-        this.renderShell(); this.load();
+        this.renderShell(); this.load(); this.startLive();
       };
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
       this.$body.replaceChildren(el('section', { class: 'card', style: 'max-width:560px;margin:40px auto' },
@@ -394,10 +409,35 @@
         this.$body.replaceChildren(el('div', { class: 'card', text: 'Could not load analytics data: ' + (e.message || e) }));
       } finally { this.$main.classList.remove('loading'); }
     }
+    startLive() {
+      clearInterval(this._live);
+      if (this.isSample) { this._live = setInterval(() => this.tickLive(), 15000); return; }
+      this._liveFn = liveSource({ ...this.cfg, readKey: this.readKey });
+      const poll = async () => {
+        if (document.hidden || !this.readKey) return;
+        try { this.live = await this._liveFn(); this.showLive(); } catch (e) { /* keep last value */ }
+      };
+      poll();
+      this._live = setInterval(poll, 15000);
+    }
+    showLive() {
+      const L = this.live || { count: this.data?.activeNow ?? 0, pages: [] };
+      if (this.$live) this.$live.textContent = `${L.count} on the site now`;
+      const strip = this.$liveStrip;
+      if (!strip) return;
+      if (!L.count || !(L.pages || []).length) { strip.hidden = true; return; }
+      strip.hidden = false;
+      strip.replaceChildren(el('i', { class: 'dot', 'aria-hidden': 'true' }), el('b', { text: `Live now · ${L.count} ${L.count === 1 ? 'visitor' : 'visitors'}` }),
+        ...L.pages.slice(0, 8).map((p) => el('span', { class: 'lp' }, p.path, el('em', { text: ` ${p.value}` }))));
+    }
     tickLive() {
       if (!this.data) return;
       const n = Math.max(1, (this.data.activeNow || 8) + Math.round((Math.random() - 0.5) * 4));
-      this.data.activeNow = n; this.$live.textContent = `${n} on the site now`;
+      this.data.activeNow = n;
+      const paths = ['/', '/housing', '/meldezettel', '/jku-first-steps', '/student-jobs'];
+      const pages = {}; for (let i = 0; i < n; i++) { const p = paths[Math.min(paths.length - 1, Math.floor(Math.pow(Math.random(), 1.6) * paths.length))]; pages[p] = (pages[p] || 0) + 1; }
+      this.live = { count: n, pages: Object.entries(pages).map(([path, value]) => ({ path, value })).sort((a, b) => b.value - a.value) };
+      this.showLive();
     }
 
     renderShell() {
@@ -419,10 +459,11 @@
       const filters = el('div', { class: 'filters' }, this.$seg, this.$span, el('div', { class: 'spacer' }),
         this.isSample ? el('span', { class: 'badge', title: 'Generated sample data — connect a real source to replace it' }, 'Sample data') : null,
         !this.isSample && this.readKey ? el('button', { class: 'btn', title: 'Forget the read key in this browser',
-          onclick: () => { STORE.set('lc-read-key', null); this.readKey = null; clearInterval(this._refresh); this.data = null; this.connectScreen(); } }, 'Disconnect') : null,
+          onclick: () => { STORE.set('lc-read-key', null); this.readKey = null; clearInterval(this._refresh); clearInterval(this._live); this.live = null; this.data = null; this.connectScreen(); } }, 'Disconnect') : null,
         el('button', { class: 'btn', onclick: () => this.exportCsv() }, '↓ Export CSV'));
       this.$body = el('div');
-      this.$main = el('main', {}, filters, this.$body);
+      this.$liveStrip = el('div', { class: 'livestrip', hidden: true, 'aria-live': 'polite' });
+      this.$main = el('main', {}, filters, this.$liveStrip, this.$body);
       s.append(this.$main, this.$tip);
     }
 
@@ -430,7 +471,7 @@
       if (!this.data) return;
       this.dark = this.getAttribute('theme') === 'dark';
       const d = this.data;
-      this.$live.textContent = `${d.activeNow ?? '—'} on the site now`;
+      if (this.isSample && !this.live) this.tickLive(); else this.showLive();
       // range buttons
       this.$seg.replaceChildren(...RANGES.map(([n, label]) => el('button', {
         'aria-pressed': String(this.state.days === n),

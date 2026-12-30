@@ -12,6 +12,7 @@
 --  • Only coarse data is kept: page path, referrer domain, device class, language,
 --    approximate country (from the browser time zone), click target and position.
 --  • Events older than 13 months are deleted automatically.
+--  • Live presence (lc_live) keeps only hash + current page + last-seen time, deleted after 10 minutes.
 --  • Visitors' browsers can only CALL lc_track(); they can't read anything.
 --    The statistics are only returned to someone who knows the secret read key.
 -- ════════════════════════════════════════════════════════════════════════
@@ -43,12 +44,15 @@ create index if not exists lc_events_path_idx    on public.lc_events (path, type
 
 create table if not exists public.lc_salts    (day date primary key, salt text not null);
 create table if not exists public.lc_settings (key text primary key, value text not null);
+-- Live visitors: one row per visitor (daily hash), overwritten by heartbeats, removed after 10 minutes.
+create table if not exists public.lc_live (visitor text primary key, path text not null, seen timestamptz not null default now());
 
 alter table public.lc_events   enable row level security;
 alter table public.lc_salts    enable row level security;
 alter table public.lc_settings enable row level security;
+alter table public.lc_live     enable row level security;
 -- No policies on purpose: the public API key can't read or write these tables directly.
-revoke all on public.lc_events, public.lc_salts, public.lc_settings from anon, authenticated;
+revoke all on public.lc_events, public.lc_salts, public.lc_settings, public.lc_live from anon, authenticated;
 
 -- Secret key that unlocks the statistics (shown at the end of this script).
 insert into public.lc_settings (key, value)
@@ -69,8 +73,9 @@ declare
   d   date := (now() at time zone 'Europe/Vienna')::date;
   t   text := e->>'type';
   s   text;
+  v   text;
 begin
-  if t is null or t not in ('pageview', 'click', 'leave') then return; end if;
+  if t is null or t not in ('pageview', 'click', 'leave', 'ping') then return; end if;
   if coalesce(e->>'path', '') = '' then return; end if;
   if ua ~* '(bot|crawl|spider|slurp|headless|lighthouse|preview)' then return; end if;
 
@@ -81,6 +86,16 @@ begin
     on conflict (day) do nothing;
     select salt into s from lc_salts where day = d;
   end if;
+  v := left(encode(digest(s || ip || ua, 'sha256'), 'hex'), 32);
+
+  -- live presence: heartbeat / any event marks the visitor as on the site; leaving removes them
+  if t = 'leave' then
+    delete from lc_live where visitor = v;
+  else
+    insert into lc_live (visitor, path, seen) values (v, left(e->>'path', 300), now())
+    on conflict (visitor) do update set path = excluded.path, seen = excluded.seen;
+  end if;
+  if t = 'ping' then return; end if;                          -- heartbeats are not stored as events
 
   insert into lc_events (type, path, title, referrer, device, lang, country, name, target, x, y, vw, duration_ms, visitor)
   values (
@@ -97,11 +112,14 @@ begin
     case when t = 'click' then least(greatest((e->>'y')::real, 0), 100000) end,
     nullif(e->>'vw', '')::int,
     case when t = 'leave' then least(greatest((e->>'duration_ms')::int, 0), 3600000) end,
-    left(encode(digest(s || ip || ua, 'sha256'), 'hex'), 32)
+    v
   );
 
   if random() < 0.002 then                                    -- data minimisation
     delete from lc_events where ts < now() - interval '13 months';
+  end if;
+  if random() < 0.05 then
+    delete from lc_live where seen < now() - interval '10 minutes';
   end if;
 exception when others then
   return;                                                     -- never error on bad input
@@ -213,7 +231,7 @@ begin
         group by g.dw) q),
     'clickPages', (select coalesce(jsonb_agg(jsonb_build_object('path', path, 'value', value) order by value desc), '[]') from (
         select path, count(*) as value from ev where type = 'click' group by path order by value desc limit 12) q),
-    'activeNow', (select count(distinct visitor) from lc_events where ts > now() - interval '5 minutes')
+    'activeNow', (select count(*) from lc_live where seen > now() - interval '90 seconds')
   ) into res;
   return res;
 end;
@@ -239,14 +257,39 @@ begin
 end;
 $$;
 
+-- Live visitors right now (polled by the dashboard every 15 s).
+create or replace function public.lc_live_now(p_key text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if p_key is null or p_key is distinct from (select value from lc_settings where key = 'read_key') then
+    raise exception 'invalid read key' using errcode = '28000';
+  end if;
+  return (
+    with l as (select path from lc_live where seen > now() - interval '90 seconds')
+    select jsonb_build_object(
+      'count', (select count(*) from l),
+      'pages', (select coalesce(jsonb_agg(jsonb_build_object('path', path, 'value', n) order by n desc, path), '[]')
+                from (select path, count(*) as n from l group by path) q),
+      'at', now())
+  );
+end;
+$$;
+
 -- ─────────────────────────── permissions ───────────────────────────
 revoke all on function public.lc_track(jsonb)                from public, anon, authenticated;
 revoke all on function public.lc_series(date, date)          from public, anon, authenticated;
 revoke all on function public.lc_stats(date, date, text)     from public, anon, authenticated;
 revoke all on function public.lc_clicks(text, int, text)     from public, anon, authenticated;
+revoke all on function public.lc_live_now(text)              from public, anon, authenticated;
 grant execute on function public.lc_track(jsonb)             to anon, authenticated;
 grant execute on function public.lc_stats(date, date, text)  to anon, authenticated;
 grant execute on function public.lc_clicks(text, int, text)  to anon, authenticated;
+grant execute on function public.lc_live_now(text)           to anon, authenticated;
 
 -- ─────────────────────────── your read key ───────────────────────────
 -- Copy this value. You'll paste it into the dashboard once (it is kept only in your browser).

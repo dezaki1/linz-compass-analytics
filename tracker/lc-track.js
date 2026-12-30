@@ -7,7 +7,7 @@
  *           data-supabase-key="YOUR-PUBLISHABLE-OR-ANON-KEY" defer></script>
  *
  * What it records: page views, time on page, clicks on links/buttons (and click positions for the
- * click map), referrer domain, device class, browser language, approximate country (time zone).
+ * click map), a 30-second "still here" heartbeat for the live-visitor count, referrer domain, device class, browser language, approximate country (time zone).
  * What it never does: set cookies, use localStorage/sessionStorage, fingerprint, or send IDs.
  * Respects "Do Not Track" and Global Privacy Control. Skips localhost unless data-allow-localhost.
  *
@@ -108,8 +108,13 @@
       visibleMs = 0; // count only time since the last report
     } else {
       visibleSince = Date.now();
+      send({ type: 'ping', path: current });          // back on the page → live again
     }
   });
+  // live visitors: heartbeat every 30 s while the page is visible (not stored as events)
+  setInterval(function () {
+    if (current && document.visibilityState === 'visible') send({ type: 'ping', path: current });
+  }, 30000);
   // single-page apps (React router etc.)
   function onRoute() { if (location.pathname !== current) { endView(); startView(); } }
   ['pushState', 'replaceState'].forEach(function (m) {
