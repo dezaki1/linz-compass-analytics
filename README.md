@@ -1,6 +1,6 @@
 # Linz Compass Analytics
 
-Privacy-friendly analytics for [linz-compass.at](https://linz-compass.at): a cookieless visit & click tracker, a Supabase backend (EU region), and a dashboard.
+Privacy-friendly analytics for [linz-compass.at](https://linz-compass.at): a cookieless visit & click tracker, a Supabase backend (EU region, Ireland), and a dashboard.
 
 | Part | File | What it does |
 |---|---|---|
@@ -19,18 +19,18 @@ Without settings, the dashboard shows **sample data** (marked with a "Sample dat
 - Stored: page path, page title, referrer domain (first page only), device class, 2-letter language, approximate country (from the browser time zone), click label/target/position, time on page.
 - Respects **Do Not Track** and **Global Privacy Control**. Bots and headless browsers are ignored.
 - Data older than **13 months** is deleted automatically.
-- Hosted in **Supabase Frankfurt (eu-central-1)**. Supabase offers a Data Processing Agreement (DPA): request/sign it via [supabase.com/legal/dpa](https://supabase.com/legal/dpa).
+- Hosted in **Supabase, EU region Ireland (eu-west-1)**. Supabase offers a Data Processing Agreement (DPA): request/sign it via [supabase.com/legal/dpa](https://supabase.com/legal/dpa).
 - Visitors' browsers can only *send* events. Reading statistics needs a secret **read key**.
 
 Mention it in the site's privacy policy. Suggested text (have it checked before publishing):
 
-> **Webanalyse:** Wir verwenden eine eigene, cookielose Reichweitenmessung. Dabei werden keine Cookies gesetzt und keine Daten auf Ihrem Gerät gespeichert. Ihre IP-Adresse wird nicht gespeichert; sie wird nur kurzzeitig verwendet, um eine täglich wechselnde, anonyme Kennung zu bilden, die nach 24 Stunden nicht mehr zugeordnet werden kann. Erfasst werden aufgerufene Seiten, Verweildauer, Klicks auf Links und Schaltflächen, Gerätetyp, Browsersprache und ungefähres Land (aus der Zeitzone). Die Daten werden bei Supabase in Frankfurt (EU) gespeichert und nach 13 Monaten gelöscht. Rechtsgrundlage ist unser berechtigtes Interesse an der Verbesserung unseres Angebots (Art. 6 Abs. 1 lit. f DSGVO). „Do Not Track“ und „Global Privacy Control“ werden respektiert.
+> **Webanalyse:** Wir verwenden eine eigene, cookielose Reichweitenmessung. Dabei werden keine Cookies gesetzt und keine Daten auf Ihrem Gerät gespeichert. Ihre IP-Adresse wird nicht gespeichert; sie wird nur kurzzeitig verwendet, um eine täglich wechselnde, anonyme Kennung zu bilden, die nach 24 Stunden nicht mehr zugeordnet werden kann. Erfasst werden aufgerufene Seiten, Verweildauer, Klicks auf Links und Schaltflächen, Gerätetyp, Browsersprache und ungefähres Land (aus der Zeitzone). Die Daten werden bei Supabase in Irland (EU) gespeichert und nach 13 Monaten gelöscht. Rechtsgrundlage ist unser berechtigtes Interesse an der Verbesserung unseres Angebots (Art. 6 Abs. 1 lit. f DSGVO). „Do Not Track“ und „Global Privacy Control“ werden respektiert.
 
 *Not legal advice — have whoever is responsible for the site check the final setup.*
 
 ## Setup (about 10 minutes)
 
-1. **Create a Supabase project** at [supabase.com](https://supabase.com) (free plan). Region: **Central EU (Frankfurt)**.
+1. **Create a Supabase project** at [supabase.com](https://supabase.com) (free plan). Region: an **EU** region (Ireland, Frankfurt or Paris — not London or Zurich, which are outside the EU). This project uses Ireland.
 2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql`, click **Run**. The last row shows `your_read_key` — copy it somewhere safe.
 3. In **Project Settings → API keys**, copy the **Project URL** and the **publishable key** (or the legacy *anon* key).
 4. Put both into `config.js` (they are public by design), commit, push.
