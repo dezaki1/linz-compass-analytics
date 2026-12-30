@@ -3,7 +3,7 @@
 // These two values are PUBLIC by design (they can only call lc_track and the key-protected read functions).
 // Leave them empty to see the dashboard with sample data.
 window.LC_CONFIG = {
-  supabaseUrl: '',            // e.g. 'https://abcdefghijklmnop.supabase.co'
-  supabaseKey: '',            // the "publishable" key (sb_publishable_…) or the legacy "anon" key
+  supabaseUrl: 'https://egebcvqdzarcwcrhbfze.supabase.co',
+  supabaseKey: 'sb_publishable_ZuBXOyIGnS1G80fOSRT6vw_jRRjqiue', // publishable key (public by design)
   siteUrl: 'https://dezaki1.github.io', // where tracked pages live; used to open click maps
 };
