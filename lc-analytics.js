@@ -71,10 +71,10 @@
   const dLong = (s) => parse(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   const sum = (a, k) => a.reduce((s, r) => s + (k ? r[k] : r), 0);
 
-  function niceScale(max, n = 4) {
+  function niceScale(max, n = 4, minStep = 0) {
     if (!(max > 0)) max = 1;
     const raw = max / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
-    const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+    const step = Math.max(minStep, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p);
     const top = Math.ceil(max / step) * step, ticks = [];
     for (let v = 0; v <= top + step * 1e-6; v += step) ticks.push(v);
     return { top, ticks };
@@ -519,7 +519,7 @@
       const W = Math.max(320, box.clientWidth), H = 270, M = { t: 10, r: 12, b: 26, l: k === 'duration' ? 58 : 46 };
       const n = cur.length, pw = W - M.l - M.r, ph = H - M.t - M.b;
       const vals = cur.map((r) => r[k]).concat(prev.map((r) => r[k]));
-      const { top, ticks } = niceScale(Math.max(...vals) * 1.05);
+      const { top, ticks } = niceScale(Math.max(...vals) * 1.05, 4, (k === 'bounce' || k === 'duration') ? 0 : 1); // counts: whole-number ticks
       const x = (i) => M.l + (n === 1 ? pw / 2 : (i * pw) / (n - 1));
       const y = (v) => M.t + ph * (1 - v / top);
       const tickFmt = k === 'bounce' ? (v) => fmtPct(v, 0) : k === 'duration' ? (v) => fmtDur(v) : fmtShort;
